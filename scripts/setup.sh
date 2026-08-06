@@ -29,7 +29,7 @@ echo "zig ${ZIG_ACTUAL} found at $(command -v zig)"
 echo "==> Checking for Rust..."
 # Xcode uses a non-login shell, so verify the same PATH used by the sidecar
 # build phase rather than relying on the caller's interactive shell setup.
-export PATH="${CARGO_HOME:-${HOME}/.cargo}/bin:/opt/homebrew/bin:/usr/local/bin:${PATH}"
+export PATH="${CARGO_HOME:-${HOME}/.cargo}/bin:/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:/usr/local/bin:${PATH}"
 if ! command -v rustup &> /dev/null; then
     echo "Error: Rust is not installed."
     echo "Install via: https://rustup.rs"
