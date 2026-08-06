@@ -12,6 +12,24 @@ import Testing
 #endif
 
 @Suite struct SidebarWorkspaceSnapshotRefreshPolicyTests {
+    @Test func preferredSubtitleUsesBranchBeforeCustomDescription() {
+        #expect(
+            SidebarWorkspaceSnapshotFactory.preferredSubtitle(
+                branchSummary: "feature/grouped-worktrees",
+                customDescription: "Deploy checklist"
+            ) == "feature/grouped-worktrees"
+        )
+    }
+
+    @Test func preferredSubtitleFallsBackToCustomDescriptionWhenBranchIsUnavailable() {
+        #expect(
+            SidebarWorkspaceSnapshotFactory.preferredSubtitle(
+                branchSummary: nil,
+                customDescription: "Deploy checklist"
+            ) == "Deploy checklist"
+        )
+    }
+
     @Test @MainActor
     func extensionSnapshotCacheDoesNotInflateSequenceForIdenticalProviderContent() throws {
         let workspaceID = UUID()
