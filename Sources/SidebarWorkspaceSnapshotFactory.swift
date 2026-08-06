@@ -78,7 +78,12 @@ struct SidebarWorkspaceSnapshotFactory {
         return SidebarWorkspaceSnapshotBuilder.Snapshot(
             presentationKey: presentationKey,
             title: workspace.title,
-            customDescription: settings.showsWorkspaceDescription ? visibleCustomDescription : nil,
+            customDescription: settings.showsWorkspaceDescription
+                ? Self.preferredSubtitle(
+                    branchSummary: workspace.sidebarGitBranchesInDisplayOrder().first?.branch,
+                    customDescription: visibleCustomDescription
+                )
+                : nil,
             isPinned: workspace.isPinned,
             customColorHex: workspace.customColor,
             remoteWorkspaceSidebarText: remoteWorkspaceSidebarText,
@@ -137,6 +142,15 @@ struct SidebarWorkspaceSnapshotFactory {
             showsAgentActivity: showsAgentActivity,
             visibleAuxiliaryDetails: settings.visibleAuxiliaryDetails
         )
+    }
+
+    /// Chooses the concise Git branch label before a user-authored description.
+    ///
+    /// The default workspace sidebar keeps the description as a fallback for
+    /// workspaces that do not currently report a Git branch.
+    nonisolated static func preferredSubtitle(branchSummary: String?, customDescription: String?) -> String? {
+        let trimmedBranch = branchSummary?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmedBranch?.isEmpty == false) ? trimmedBranch : customDescription
     }
 
     private var visibleCustomDescription: String? {
