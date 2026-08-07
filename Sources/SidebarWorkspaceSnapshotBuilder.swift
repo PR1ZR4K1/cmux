@@ -31,6 +31,20 @@ struct SidebarWorkspaceSnapshotBuilder {
         let isStale: Bool
     }
 
+    struct SurfaceCounts: Equatable {
+        let terminalCount: Int
+        let browserCount: Int
+        /// Number of surfaces with a known coding-agent session, regardless of
+        /// whether that agent is running, idle, or waiting for input.
+        let codingAgentSurfaceCount: Int
+
+        init(terminalCount: Int = 0, browserCount: Int = 0, codingAgentSurfaceCount: Int = 0) {
+            self.terminalCount = terminalCount
+            self.browserCount = browserCount
+            self.codingAgentSurfaceCount = codingAgentSurfaceCount
+        }
+    }
+
     struct Snapshot: Equatable {
         let presentationKey: PresentationKey
         let title: String
@@ -48,6 +62,7 @@ struct SidebarWorkspaceSnapshotBuilder {
         let latestLog: SidebarLogEntry?
         let progress: SidebarProgressState?
         let activeCodingAgentCount: Int
+        let surfaceCounts: SurfaceCounts
         let compactGitBranchSummaryText: String?
         let compactDirectoryCandidates: [String]
         let compactBranchDirectoryCandidates: [String]
@@ -68,5 +83,75 @@ struct SidebarWorkspaceSnapshotBuilder {
         let checklistCompletedCount: Int
         let checklistTotalCount: Int
         let checklistFirstUncheckedText: String?
+
+        init(
+            presentationKey: PresentationKey,
+            title: String,
+            customDescription: String?,
+            isPinned: Bool,
+            customColorHex: String?,
+            remoteWorkspaceSidebarText: String?,
+            remoteConnectionStatusText: String,
+            remoteStateHelpText: String,
+            showsRemoteReconnectAffordance: Bool,
+            copyableSidebarSSHError: String?,
+            latestConversationMessage: String?,
+            metadataEntries: [SidebarStatusEntry],
+            metadataBlocks: [SidebarMetadataBlock],
+            latestLog: SidebarLogEntry?,
+            progress: SidebarProgressState?,
+            activeCodingAgentCount: Int,
+            surfaceCounts: SurfaceCounts,
+            compactGitBranchSummaryText: String?,
+            compactDirectoryCandidates: [String],
+            compactBranchDirectoryCandidates: [String],
+            branchDirectoryLines: [VerticalBranchDirectoryLine],
+            branchLinesContainBranch: Bool,
+            pullRequestRows: [PullRequestDisplay],
+            listeningPorts: [Int],
+            finderDirectoryPath: String?,
+            mediaActivity: BrowserMediaActivity,
+            taskStatus: WorkspaceTaskStatus?,
+            todoStatusMenuModel: SidebarWorkspaceCompactStatusMenuModel?,
+            hasManualTaskStatus: Bool,
+            checklistItems: [WorkspaceChecklistItem],
+            checklistCompletedCount: Int,
+            checklistTotalCount: Int,
+            checklistFirstUncheckedText: String?
+        ) {
+            self.presentationKey = presentationKey
+            self.title = title
+            self.customDescription = customDescription
+            self.isPinned = isPinned
+            self.customColorHex = customColorHex
+            self.remoteWorkspaceSidebarText = remoteWorkspaceSidebarText
+            self.remoteConnectionStatusText = remoteConnectionStatusText
+            self.remoteStateHelpText = remoteStateHelpText
+            self.showsRemoteReconnectAffordance = showsRemoteReconnectAffordance
+            self.copyableSidebarSSHError = copyableSidebarSSHError
+            self.latestConversationMessage = latestConversationMessage
+            self.metadataEntries = metadataEntries
+            self.metadataBlocks = metadataBlocks
+            self.latestLog = latestLog
+            self.progress = progress
+            self.activeCodingAgentCount = activeCodingAgentCount
+            self.surfaceCounts = surfaceCounts
+            self.compactGitBranchSummaryText = compactGitBranchSummaryText
+            self.compactDirectoryCandidates = compactDirectoryCandidates
+            self.compactBranchDirectoryCandidates = compactBranchDirectoryCandidates
+            self.branchDirectoryLines = branchDirectoryLines
+            self.branchLinesContainBranch = branchLinesContainBranch
+            self.pullRequestRows = pullRequestRows
+            self.listeningPorts = listeningPorts
+            self.finderDirectoryPath = finderDirectoryPath
+            self.mediaActivity = mediaActivity
+            self.taskStatus = taskStatus
+            self.todoStatusMenuModel = todoStatusMenuModel
+            self.hasManualTaskStatus = hasManualTaskStatus
+            self.checklistItems = checklistItems
+            self.checklistCompletedCount = checklistCompletedCount
+            self.checklistTotalCount = checklistTotalCount
+            self.checklistFirstUncheckedText = checklistFirstUncheckedText
+        }
     }
 }

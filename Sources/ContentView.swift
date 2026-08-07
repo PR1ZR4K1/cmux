@@ -5501,7 +5501,10 @@ struct ContentView: View {
             let windowTabManager = context.tabManager
             let windowKeywords = commandPaletteWindowKeywords(windowLabel: context.windowLabel)
             for workspace in workspaces {
-                let workspaceName = workspaceDisplayName(workspace)
+                let workspaceName = commandPaletteSwitcherWorkspaceDisplayName(
+                    workspace,
+                    tabManager: windowTabManager
+                )
                 let workspaceCommandId = "switcher.workspace.\(workspace.id.uuidString.lowercased())"
                 let workspaceKeywords = CommandPaletteSwitcherSearchIndexer(
                     baseKeywords: [
@@ -5723,6 +5726,23 @@ struct ContentView: View {
             description: workspace.customDescription
         )
     }
+
+    /// Uses a renamed group header for its anchor workspace in the switcher.
+    /// Group anchors are represented by the group in the sidebar, so exposing
+    /// the anchor's stale underlying workspace title in Command-Palette
+    /// switching makes the two navigation surfaces disagree.
+    private func commandPaletteSwitcherWorkspaceDisplayName(
+        _ workspace: Workspace,
+        tabManager: TabManager
+    ) -> String {
+        guard tabManager.workspaces.groupNamesByAnchorWorkspaceId[workspace.id] != nil else {
+            return workspaceDisplayName(workspace)
+        }
+        let groupTitle = tabManager.resolvedWorkspaceDisplayTitle(for: workspace)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        return groupTitle.isEmpty ? workspaceDisplayName(workspace) : groupTitle
+    }
+
     private func commandPaletteSurfaceSearchMetadata(
         for workspace: Workspace,
         panelId: UUID
@@ -15368,12 +15388,12 @@ struct TabItemView: View, Equatable {
         let accessibilityHintText = String(localized: "sidebar.workspace.accessibilityHint", defaultValue: "Activate to focus this workspace. Drag to reorder, or use Move Up and Move Down actions.")
         let moveUpActionText = String(localized: "sidebar.workspace.moveUpAction", defaultValue: "Move Up")
         let moveDownActionText = String(localized: "sidebar.workspace.moveDownAction", defaultValue: "Move Down")
-        let latestNotificationSubtitle = latestNotificationText
-        let conversationMessageSubtitle = !settings.hidesAllDetails && settings.iMessageModeEnabled
-            ? workspaceSnapshot.latestConversationMessage?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-            : nil
-        let effectiveSubtitle = latestNotificationSubtitle ?? conversationMessageSubtitle
-        let subtitleLineLimit = latestNotificationSubtitle == nil ? 2 : settings.notificationMessageLineLimit
+        // Keep workspace rows structural: unread state remains available via
+        // the badge and Notification Center, while agent completion bodies
+        // never become an inline sidebar preview. Lifecycle status still
+        // renders in its dedicated metadata row.
+        let effectiveSubtitle: String? = nil
+        let subtitleLineLimit = settings.notificationMessageLineLimit
         // Bound notification payloads before shaping so pathological text stays cheap in lazy, Equatable rows.
         let displayedSubtitle = effectiveSubtitle?.sidebarBoundedDisplayString(maxDisplayedLines: subtitleLineLimit, maxDisplayedCharacters: 4096)
         let detailVisibility = visibleAuxiliaryDetails

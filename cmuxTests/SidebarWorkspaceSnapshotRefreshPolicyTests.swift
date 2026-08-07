@@ -12,6 +12,26 @@ import Testing
 #endif
 
 @Suite struct SidebarWorkspaceSnapshotRefreshPolicyTests {
+    @Test func surfaceCountsIncludeTerminalBrowserAndTrackedAgentSurfaces() {
+        let terminalID = UUID()
+        let browserID = UUID()
+        let agentTerminalID = UUID()
+        let nativeAgentPanelID = UUID()
+        let counts = SidebarWorkspaceSnapshotFactory.surfaceCounts(
+            panelTypesByID: [
+                terminalID: .terminal,
+                browserID: .browser,
+                agentTerminalID: .terminal,
+                nativeAgentPanelID: .agentSession,
+            ],
+            trackedAgentPanelIDs: [agentTerminalID]
+        )
+
+        #expect(counts.terminalCount == 2)
+        #expect(counts.browserCount == 1)
+        #expect(counts.codingAgentSurfaceCount == 2)
+    }
+
     @Test func preferredSubtitleUsesBranchBeforeCustomDescription() {
         #expect(
             SidebarWorkspaceSnapshotFactory.preferredSubtitle(
@@ -225,6 +245,7 @@ import Testing
             latestLog: nil,
             progress: nil,
             activeCodingAgentCount: activeCodingAgentCount,
+            surfaceCounts: SidebarWorkspaceSnapshotBuilder.SurfaceCounts(),
             compactGitBranchSummaryText: nil,
             compactDirectoryCandidates: [],
             compactBranchDirectoryCandidates: [],

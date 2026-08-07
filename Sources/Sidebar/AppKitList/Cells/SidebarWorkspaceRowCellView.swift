@@ -38,6 +38,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
     private let closeButton = SidebarHeaderGlyphButton()
     // Detail slots
     private let descriptionView = SidebarRowTextView(lines: 12)
+    private let surfaceCountsLine = SidebarRowSurfaceCountsLine()
     private let subtitleView = SidebarRowTextView(lines: 2)
     private let compactStatusLine = SidebarRowCompactStatusLine()
     private let remoteTargetView = SidebarRowTextView(lines: 1)
@@ -209,6 +210,7 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         contentContainer.addSubview(closeButton)
 
         contentContainer.addSubview(descriptionView)
+        contentContainer.addSubview(surfaceCountsLine)
         descriptionView.onOpenLink = { [weak self] url in
             guard let self else { return }
             self.actions?.commands.updateSelection()
@@ -490,13 +492,18 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
             }
         }
 
-        let conversationSubtitle: String? = {
-            guard !settings.hidesAllDetails, settings.iMessageModeEnabled else { return nil }
-            let trimmed = snapshot.latestConversationMessage?.trimmingCharacters(in: .whitespacesAndNewlines)
-            return (trimmed?.isEmpty == false) ? trimmed : nil
-        }()
-        let effectiveSubtitle = model.latestNotificationText ?? conversationSubtitle
-        let subtitleLineLimit = model.latestNotificationText == nil ? 2 : settings.notificationMessageLineLimit
+        surfaceCountsLine.configure(
+            snapshot.surfaceCounts,
+            model: model,
+            palette: palette
+        )
+
+        // Keep workspace rows structural: unread state remains available via
+        // the badge and Notification Center, while agent completion bodies
+        // never become an inline sidebar preview. Lifecycle status still
+        // renders in its dedicated metadata row.
+        let effectiveSubtitle: String? = nil
+        let subtitleLineLimit = settings.notificationMessageLineLimit
         subtitleView.isHidden = effectiveSubtitle == nil
         if let effectiveSubtitle {
             subtitleView.maximumNumberOfLines = subtitleLineLimit
@@ -1162,6 +1169,14 @@ final class SidebarWorkspaceRowTableCellView: NSTableCellView {
         }
 
         placeBlock(descriptionView)
+        if !surfaceCountsLine.isHidden {
+            y += spacing
+            let height = surfaceCountsLine.measuredHeight(width: contentWidth)
+            if apply {
+                surfaceCountsLine.frame = NSRect(x: leading, y: y, width: contentWidth, height: height)
+            }
+            y += height
+        }
         placeBlock(subtitleView)
 
         if !compactStatusLine.isHidden {

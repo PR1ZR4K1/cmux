@@ -636,3 +636,137 @@ final class SidebarRowLinkButton: NSButton {
         onClick?()
     }
 }
+
+/// Compact terminal, browser, and active-agent counts for a workspace row.
+@MainActor
+final class SidebarRowSurfaceCountsLine: NSView {
+    private let stackView = NSStackView()
+    private let terminalItem = Item()
+    private let browserItem = Item()
+    private let agentItem = Item()
+    private var lineHeight: CGFloat = 0
+
+    override var isFlipped: Bool { true }
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        stackView.orientation = .horizontal
+        stackView.alignment = .centerY
+        stackView.distribution = .fill
+        addSubview(stackView)
+        for item in [terminalItem, browserItem, agentItem] {
+            stackView.addArrangedSubview(item)
+        }
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    func configure(
+        _ counts: SidebarWorkspaceSnapshotBuilder.SurfaceCounts,
+        model: SidebarWorkspaceRowModel,
+        palette: SidebarRowPalette
+    ) {
+        let color = palette.secondary(0.72)
+        let pointSize = model.scaled(9.5)
+        stackView.spacing = model.scaled(9)
+        terminalItem.configure(
+            systemName: "terminal",
+            count: counts.terminalCount,
+            pointSize: pointSize,
+            color: color
+        )
+        browserItem.configure(
+            // `safari`'s asymmetric compass needle looks horizontally offset
+            // between the terminal and agent counters. The symmetric browser
+            // glyph keeps the three counter groups visually balanced.
+            systemName: "globe",
+            count: counts.browserCount,
+            pointSize: pointSize,
+            color: color
+        )
+        agentItem.configure(
+            systemName: "sparkles",
+            count: counts.codingAgentSurfaceCount,
+            pointSize: pointSize,
+            color: color
+        )
+        terminalItem.isHidden = false
+        browserItem.isHidden = counts.browserCount == 0
+        agentItem.isHidden = counts.codingAgentSurfaceCount == 0
+        lineHeight = max(terminalItem.intrinsicContentSize.height, ceil(pointSize + 3))
+        isHidden = false
+        needsLayout = true
+    }
+
+    func measuredHeight(width _: CGFloat) -> CGFloat {
+        lineHeight
+    }
+
+    override func layout() {
+        super.layout()
+        stackView.frame = bounds
+    }
+
+    private final class Item: NSView {
+        private let imageView = NSImageView()
+        private let label = NSTextField(labelWithString: "")
+        private var iconSize: CGFloat = 0
+        private var gap: CGFloat = 0
+
+        override var isFlipped: Bool { true }
+
+        override init(frame frameRect: NSRect) {
+            super.init(frame: frameRect)
+            imageView.imageScaling = .scaleProportionallyDown
+            addSubview(imageView)
+            addSubview(label)
+        }
+
+        required init?(coder: NSCoder) {
+            fatalError("init(coder:) has not been implemented")
+        }
+
+        func configure(systemName: String, count: Int, pointSize: CGFloat, color: NSColor) {
+            iconSize = ceil(pointSize)
+            gap = ceil(pointSize * 0.35)
+            imageView.image = RenderableSystemSymbol.configuredAppKitImage(
+                systemName: systemName,
+                pointSize: pointSize,
+                weight: .medium
+            )
+            imageView.contentTintColor = color
+            label.stringValue = String(count)
+            label.font = .monospacedDigitSystemFont(ofSize: pointSize, weight: .medium)
+            label.textColor = color
+            invalidateIntrinsicContentSize()
+            needsLayout = true
+        }
+
+        override var intrinsicContentSize: NSSize {
+            let labelSize = label.sidebarNaturalCellSize
+            return NSSize(
+                width: iconSize + gap + ceil(labelSize.width),
+                height: max(iconSize, ceil(labelSize.height))
+            )
+        }
+
+        override func layout() {
+            super.layout()
+            let labelSize = label.sidebarNaturalCellSize
+            imageView.frame = NSRect(
+                x: 0,
+                y: (bounds.height - iconSize) / 2,
+                width: iconSize,
+                height: iconSize
+            )
+            label.frame = NSRect(
+                x: iconSize + gap,
+                y: (bounds.height - labelSize.height) / 2,
+                width: labelSize.width,
+                height: labelSize.height
+            )
+        }
+    }
+}

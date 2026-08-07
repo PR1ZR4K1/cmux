@@ -32,6 +32,7 @@ struct SidebarWorkspaceRowSuspensionTests {
             latestLog: nil,
             progress: nil,
             activeCodingAgentCount: 0,
+            surfaceCounts: SidebarWorkspaceSnapshotBuilder.SurfaceCounts(),
             compactGitBranchSummaryText: nil,
             compactDirectoryCandidates: [],
             compactBranchDirectoryCandidates: [],

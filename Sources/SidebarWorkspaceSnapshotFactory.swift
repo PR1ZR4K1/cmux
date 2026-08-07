@@ -18,12 +18,17 @@ struct SidebarWorkspaceSnapshotFactory {
 
     func makeSnapshot() -> SidebarWorkspaceSnapshotBuilder.Snapshot {
         let detailVisibility = settings.visibleAuxiliaryDetails
+        let branchSubtitle = Self.normalizedBranchSummary(
+            workspace.sidebarGitBranchesInDisplayOrder().first?.branch
+        )
+        let showsBranchAsSubtitle = settings.showsWorkspaceDescription && branchSubtitle != nil
+        let showsBranchDirectoryDetails = detailVisibility.showsBranchDirectory && !showsBranchAsSubtitle
         let orderedPanelIds: [UUID]? =
-            (detailVisibility.showsBranchDirectory || detailVisibility.showsPullRequests)
+            (showsBranchDirectoryDetails || detailVisibility.showsPullRequests)
                 ? workspace.sidebarOrderedPanelIds()
                 : nil
         let compactGitBranchSummaryText: String? = {
-            guard detailVisibility.showsBranchDirectory,
+            guard showsBranchDirectoryDetails,
                   settings.branchDirectory.branchLayout == .inline,
                   settings.showsGitBranch,
                   let orderedPanelIds else {
@@ -32,7 +37,7 @@ struct SidebarWorkspaceSnapshotFactory {
             return gitBranchSummaryText(orderedPanelIds: orderedPanelIds)
         }()
         let compactDirectoryCandidates: [String] = {
-            guard detailVisibility.showsBranchDirectory,
+            guard showsBranchDirectoryDetails,
                   settings.branchDirectory.branchLayout == .inline,
                   let orderedPanelIds else {
                 return []
@@ -44,7 +49,7 @@ struct SidebarWorkspaceSnapshotFactory {
             directoryCandidates: compactDirectoryCandidates
         )
         let branchDirectoryLines: [SidebarWorkspaceSnapshotBuilder.VerticalBranchDirectoryLine] = {
-            guard detailVisibility.showsBranchDirectory,
+            guard showsBranchDirectoryDetails,
                   settings.branchDirectory.branchLayout == .vertical,
                   let orderedPanelIds else {
                 return []
@@ -55,6 +60,14 @@ struct SidebarWorkspaceSnapshotFactory {
             guard detailVisibility.showsPullRequests, let orderedPanelIds else { return [] }
             return pullRequestDisplays(orderedPanelIds: orderedPanelIds)
         }()
+        let activeCodingAgentCount = SidebarAgentActivitySummary.activeCodingAgentCount(
+            statesByPanelId: workspace.agentLifecycleStatesByPanelId
+        )
+        let surfaceCounts = Self.surfaceCounts(
+            panelTypesByID: workspace.panels.mapValues(\.panelType),
+            trackedAgentPanelIDs: Set(workspace.agentPIDKeysByPanelId.keys)
+                .union(workspace.agentLifecycleStatesByPanelId.keys)
+        )
         let todoControlsEnabled = WorkspaceTodoFeature.isEnabled
         let workspaceStatusVisible = todoControlsEnabled && !workspace.todoState.statusHidden
         let inferredTaskStatus = workspaceStatusVisible ? workspace.inferredTaskStatus : nil
@@ -79,10 +92,7 @@ struct SidebarWorkspaceSnapshotFactory {
             presentationKey: presentationKey,
             title: workspace.title,
             customDescription: settings.showsWorkspaceDescription
-                ? Self.preferredSubtitle(
-                    branchSummary: workspace.sidebarGitBranchesInDisplayOrder().first?.branch,
-                    customDescription: visibleCustomDescription
-                )
+                ? (branchSubtitle ?? visibleCustomDescription)
                 : nil,
             isPinned: workspace.isPinned,
             customColorHex: workspace.customColor,
@@ -93,7 +103,9 @@ struct SidebarWorkspaceSnapshotFactory {
                 && (workspace.remoteConnectionState == .suspended
                     || workspace.remoteConnectionState == .disconnected),
             copyableSidebarSSHError: copyableSidebarSSHError,
-            latestConversationMessage: workspace.latestConversationMessage,
+            // The default workspace sidebar uses notifications and lifecycle
+            // metadata, never agent transcript previews.
+            latestConversationMessage: nil,
             metadataEntries: detailVisibility.showsMetadata
                 ? workspace.sidebarStatusEntriesInDisplayOrder()
                 : [],
@@ -102,10 +114,8 @@ struct SidebarWorkspaceSnapshotFactory {
                 : [],
             latestLog: detailVisibility.showsLog ? workspace.logEntries.last : nil,
             progress: detailVisibility.showsProgress ? workspace.progress : nil,
-            activeCodingAgentCount: SidebarAgentActivitySummary.visibleActiveCodingAgentCount(
-                showsAgentActivity: showsAgentActivity,
-                statesByPanelId: workspace.agentLifecycleStatesByPanelId
-            ),
+            activeCodingAgentCount: showsAgentActivity ? activeCodingAgentCount : 0,
+            surfaceCounts: surfaceCounts,
             compactGitBranchSummaryText: compactGitBranchSummaryText,
             compactDirectoryCandidates: compactDirectoryCandidates,
             compactBranchDirectoryCandidates: compactBranchDirectoryCandidates,
@@ -144,13 +154,44 @@ struct SidebarWorkspaceSnapshotFactory {
         )
     }
 
+    nonisolated static func surfaceCounts(
+        panelTypesByID: [UUID: PanelType],
+        trackedAgentPanelIDs: Set<UUID>
+    ) -> SidebarWorkspaceSnapshotBuilder.SurfaceCounts {
+        let counts = panelTypesByID.values.reduce(into: (terminal: 0, browser: 0)) { partial, panelType in
+            switch panelType {
+            case .terminal:
+                partial.terminal += 1
+            case .browser:
+                partial.browser += 1
+            default:
+                break
+            }
+        }
+        let codingAgentSurfaceCount = panelTypesByID.reduce(into: 0) { partial, panel in
+            let (panelID, panelType) = panel
+            if panelType == .agentSession || trackedAgentPanelIDs.contains(panelID) {
+                partial += 1
+            }
+        }
+        return SidebarWorkspaceSnapshotBuilder.SurfaceCounts(
+            terminalCount: counts.terminal,
+            browserCount: counts.browser,
+            codingAgentSurfaceCount: codingAgentSurfaceCount
+        )
+    }
+
     /// Chooses the concise Git branch label before a user-authored description.
     ///
     /// The default workspace sidebar keeps the description as a fallback for
     /// workspaces that do not currently report a Git branch.
     nonisolated static func preferredSubtitle(branchSummary: String?, customDescription: String?) -> String? {
+        normalizedBranchSummary(branchSummary) ?? customDescription
+    }
+
+    nonisolated static func normalizedBranchSummary(_ branchSummary: String?) -> String? {
         let trimmedBranch = branchSummary?.trimmingCharacters(in: .whitespacesAndNewlines)
-        return (trimmedBranch?.isEmpty == false) ? trimmedBranch : customDescription
+        return (trimmedBranch?.isEmpty == false) ? trimmedBranch : nil
     }
 
     private var visibleCustomDescription: String? {

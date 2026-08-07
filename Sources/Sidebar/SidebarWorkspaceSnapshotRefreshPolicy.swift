@@ -58,6 +58,7 @@ extension SidebarWorkspaceSnapshotBuilder.Snapshot {
             // The loading spinner is a leading row glyph like mediaActivity, so
             // it also updates immediately while the context menu is open.
             activeCodingAgentCount: snapshot.activeCodingAgentCount,
+            surfaceCounts: surfaceCounts,
             compactGitBranchSummaryText: compactGitBranchSummaryText,
             compactDirectoryCandidates: compactDirectoryCandidates,
             compactBranchDirectoryCandidates: compactBranchDirectoryCandidates,
